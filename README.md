@@ -43,8 +43,8 @@ The pixel data lives in one or more `IDAT` chunks. Concatenate their data in ord
 Decompress the stream and you get the raw scanlines. Each row is one filter-type byte followed by the row's pixel bytes. The filter is a reversible trick that makes rows compress better by storing differences:
 
 - 0 None: bytes are stored as they are
-- 1 Sub: each byte minus the byte one pixel to the left
-- 2 Up: each byte minus the byte above
+- 1 Sub: each byte minus the corresponding byte of the pixel to the left (the same channel)
+- 2 Up: each byte minus the byte directly above
 - 3 Average: minus the mean of left and above
 - 4 Paeth: minus whichever of left, above, upper-left is closest to their linear estimate
 

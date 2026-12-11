@@ -2,8 +2,8 @@
 """List the chunks of PNG files and check their CRCs.
 
 Read-only, standard library only, no network.
-Exit status: 0 all CRCs good, 1 at least one CRC problem found,
-2 bad input (not a PNG, unreadable, too large, truncated, bad usage).
+Exit status: 0 all CRCs good, 1 at least one CRC or structure problem found (including truncation),
+2 bad input (not a PNG, unreadable, too large, bad usage).
 """
 import argparse
 import struct
