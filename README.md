@@ -101,3 +101,4 @@ It prints each chunk's offset, type, data size and whether its CRC checks out, p
 - A file with a bad length field is reported as truncated from that point on; chunks after it are not examined.
 - The whole file (up to the cap) is read into memory.
 - Only the PNG signature is checked; APNG and other extensions are listed as ordinary chunks.
+- Tested locally on Python 3.14 only (CI is configured for 3.14 but has not run yet); the lowest supported Python is untested.
