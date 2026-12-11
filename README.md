@@ -87,6 +87,8 @@ Decompressed, the IDAT payload is 14 bytes: for each of two rows, a filter byte 
 
 It prints each chunk's offset, type, data size and whether its CRC checks out, plus notes about truncation, a missing `IEND` or trailing bytes. It never writes anything and does not decompress pixel data. Exit status: 0 if every file is clean, 1 if any CRC or structural problem was found, 2 if an input could not be used (missing, not a PNG, larger than `--max-bytes`, bad usage). `--max-bytes` defaults to 50 MB (52428800).
 
+Text taken from the files you scan is printed escaped so that a crafted name cannot fake an output line or drive a terminal: file names in listings and messages, and chunk types that are not ASCII letters, as well as control characters and non-ASCII characters in them, are shown as `\xNN` (`\uNNNN` and `\UNNNNNNNN` for higher code points); printable ASCII, including the backslash, is unchanged. Ordinary names print exactly as before; the escape is not reversible (a literal backslash is not doubled). Command-line usage errors that quote an argument go through the same escape.
+
 ## Samples
 
 `samples/make_samples.py` regenerates five tiny files deterministically: a red RGB image, a grey ramp, a palette image with a `tEXt` chunk, a copy of the red image with one bit of the IHDR CRC flipped, and a grey ramp cut short. Run `python3 samples/make_samples.py`.

@@ -86,5 +86,82 @@ class Tests(unittest.TestCase):
         self.assertEqual(slurp(sample("truncated.png")), make_samples.truncated())
 
 
+    def test_esc_helper(self):
+        e = pngchunks.esc
+        self.assertEqual(e("plain dir/a b-1.png \\ ~"), "plain dir/a b-1.png \\ ~")
+        self.assertEqual(e("a\nb\rc\x1b[2J\x07\x7f"), "a\\x0ab\\x0dc\\x1b[2J\\x07\\x7f")
+        self.assertEqual(e("\xe9\u202e\U0001f600"), "\\xe9\\u202e\\U0001f600")
+        self.assertEqual(e(os.fsdecode(b"\xff")), "\\xff")
+
+    def _write(self, name, data):
+        d = tempfile.mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, d, True)
+        p = os.path.join(d, name)
+        with open(p, "wb") as f:
+            f.write(data)
+        return p
+
+    def test_odd_file_names_cannot_forge_lines(self):
+        good = slurp(sample("red_2x2.png"))
+        for name in ("x\n  offset      8  IEND         0 data bytes  CRC ok", "x\ry.png",
+                     "x\x1b[2J\x07.png", os.fsdecode(b"\xff\xfe.png"), "\u202e\xe9.png"):
+            p = self._write(name, good)
+            code, out, err = run(p)
+            self.assertEqual((code, err), (0, ""), name)
+            self.assertTrue(out.isascii())
+            for ch in "\r\x1b\x07":
+                self.assertNotIn(ch, out)
+            self.assertEqual(len(out.splitlines()), len(run(sample("red_2x2.png"))[1].splitlines()))
+            self.assertTrue(out.startswith(pngchunks.esc(p) + " ("))
+
+    def test_odd_names_in_errors_escaped(self):
+        code, out, err = run("nope\nerror: forged\x1b[2J")
+        self.assertEqual((code, out), (2, ""))
+        self.assertEqual(err.count("\n"), 1)
+        self.assertTrue(err.startswith("error: cannot read nope\\x0aerror: forged\\x1b[2J"))
+        p = self._write("bad\nerror: x\x07", b"not a png at all")
+        code, out, err = run(p)
+        self.assertEqual((code, out), (2, ""))
+        self.assertEqual(err.count("\n"), 1)
+        self.assertNotIn("\x07", err)
+
+    def test_odd_chunk_types_cannot_forge_lines(self):
+        for ctype in (b"\n\x1b[a", b"\xe9\xe9\xe9\xe9", b"ab\rc", b"\x00\x00\x00\x00"):
+            body = make_samples.chunk(ctype, b"")
+            data = make_samples.SIG + make_samples.ihdr(1, 1, 8, 0) + body + make_samples.chunk(b"IEND", b"")
+            p = self._write("t.png", data)
+            code, out, err = run(p)
+            self.assertEqual(code, 0)
+            self.assertTrue(out.isascii())
+            for ch in "\r\x1b\x00":
+                self.assertNotIn(ch, out)
+            self.assertEqual(len(out.splitlines()), 4, repr(out))
+        # truncated note quotes the chunk type bytes
+        cut = make_samples.SIG + b"\x00\x00\x01\x00" + b"\n\x1b[2J"[:4] + b"\x00" * 8
+        code, out, err = run(self._write("c.png", cut))
+        self.assertEqual(code, 1)
+        self.assertTrue(out.isascii())
+        self.assertNotIn("\x1b", out)
+        self.assertEqual(len(out.splitlines()), 3, repr(out))
+        self.assertIn("chunk \\x0a\\x1b[2", out)
+
+
+class ArgparseEscapeTests(unittest.TestCase):
+    def test_usage_error_is_escaped(self):
+        bad = "--x\x1b[2J\x07\nTOTAL_forged"
+        code, out, err = run("a.png", bad)
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertTrue(err.isascii())
+        for ch in "\x1b\x07":
+            self.assertNotIn(ch, err)
+        self.assertIn("usage:", err)
+        self.assertIn("error: ", err)
+        self.assertIn("\\x1b[2J\\x07\\x0aTOTAL_forged", err)
+        self.assertIn("unrecognized arguments", err)
+        # one usage block plus exactly one error line; the LF did not start a line
+        self.assertEqual(len([l for l in err.splitlines() if "TOTAL_forged" in l]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
