@@ -87,7 +87,7 @@ Decompressed, the IDAT payload is 14 bytes: for each of two rows, a filter byte 
 
 It prints each chunk's offset, type, data size and whether its CRC checks out, plus notes about truncation, a missing `IEND` or trailing bytes. It never writes anything and does not decompress pixel data. Exit status: 0 if every file is clean, 1 if any CRC or structural problem was found, 2 if an input could not be used (missing, not a PNG, larger than `--max-bytes`, bad usage). `--max-bytes` defaults to 50 MB (52428800).
 
-Text taken from the files you scan is printed escaped so that a crafted name cannot fake an output line or drive a terminal: file names in listings and messages, and chunk types that are not ASCII letters, as well as control characters and non-ASCII characters in them, are shown as `\xNN` (`\uNNNN` and `\UNNNNNNNN` for higher code points); printable ASCII, including the backslash, is unchanged. Ordinary names print exactly as before; the escape is not reversible (a literal backslash is not doubled). Command-line usage errors that quote an argument go through the same escape.
+Text taken from the files you scan is printed escaped so that a crafted name cannot fake an output line or drive a terminal: file names in listings and messages have control characters and non-ASCII characters shown as `\xNN` (`\uNNNN` and `\UNNNNNNNN` for higher code points), and printable ASCII, including the backslash, is unchanged. A chunk type that is not four ASCII letters is listed as a Python bytes literal such as `b'\x1b[2J'` (printable bytes stay as they are inside the `b'...'`); in a truncation note it is escaped as text. Ordinary names print exactly as before; the escape is not reversible (a literal backslash is not doubled). Command-line usage errors that quote an argument go through the same escape.
 
 ## Samples
 
@@ -100,7 +100,7 @@ Text taken from the files you scan is printed escaped so that a crafted name can
 ## Limits
 
 - It checks chunk framing and CRCs only. It does not validate IHDR values, chunk order, palette sizes, or whether the zlib stream decodes.
-- A file with a bad length field is reported as truncated from that point on; chunks after it are not examined.
+- A bad chunk length field is not detected as such. If the length runs past the end of the file, that chunk is reported as truncated and nothing after it is examined. If the length is wrong but lands inside the file, the chunk is read with the wrong size and normally shows CRC BAD; the bytes after that point are then read as if they were the next chunk header, so you may see a chunk with a garbage type (printed escaped, see above) and a size that runs past the end of the file, reported as truncated (or, when fewer than 12 bytes remain, a note about stray bytes), and the real chunks that follow are not listed.
 - The whole file (up to the cap) is read into memory.
 - Only the PNG signature is checked; APNG and other extensions are listed as ordinary chunks.
 - Tested locally on Python 3.14 only (CI is configured for 3.14 but has not run yet); the lowest supported Python is untested.
